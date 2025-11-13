@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Velejar — Mobile (iPhone)</title>
+<style>
+  :root{
+    --bg:#000;
+    --text:#fff;
+    --accent:#2b8cff;
+    --card-bg: rgba(0,0,0,0.48);
+    --bubble-bg: rgba(255,255,255,0.06);
+    --bubble-border: rgba(255,255,255,0.08);
+    --phone-bezel: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  }
+  html,body{height:100%;margin:0;font-family: -apple-system, system-ui, "Helvetica Neue", Roboto, Arial; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; -webkit-touch-callout:none; -webkit-user-select:none;}
+  .app{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+  .frame{width:100%;max-width:420px;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 20px 60px rgba(0,0,0,0.6);position:relative}
+  /* Intro screen (full black with centered text) */
+  .intro {
+    width:100%;height:70vh;min-height:420px;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:#000;position:relative;
+  }
+  .intro-inner { width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px; }
+
+  /* PHONE-LIKE VIDEO BOX (portrait mobile look) */
+  .phone {
+    width:72%;
+    max-width:300px;
+    /* portrait phone ratio */
+    aspect-ratio: 9/19; /* tall phone shape */
+    background: linear-gradient(180deg,#05060a, #0b1220);
+    border-radius:34px;
+    padding:12px;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+  .phone::before{
+    /* speaker notch */
+    content:'';
+    position:absolute;
+    top:8px;
+    left:50%;
+    transform:translateX(-50%);
+    width:72px;
+    height:6px;
+    border-radius:6px;
+    background:rgba(255,255,255,0.04);
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.35);
+  }
+  .phone-inner {
+    width:100%;
+    height:100%;
+    border-radius:20px;
+    overflow:hidden;
+    background:#000;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+  .video-box {
+    width:100%;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: #000;
+  }
+  .video-box video { width:100%; height:100%; display:block; object-fit:cover; background:#000; }
+  /* remove skip styling since skip removed */
+
+  .intro .line {
+    font-size:clamp(16px,5vw,22px);
+    text-align:center;
+    max-width:88%;
+    opacity:0;
+    transition:opacity .6s ease, transform .6s ease;
+    transform:translateY(8px);
+    line-height:1.4;
+  }
+  .intro .line.show{ opacity:1; transform:translateY(0); }
+  .intro .controls { margin-top:8px; display:flex; justify-content:center; gap:12px; opacity:0; transform:translateY(6px); transition:opacity .45s, transform .45s; }
+  .intro .controls.visible { opacity:1; transform:translateY(0); }
+  .btn {
+    background:var(--accent); color:#042034; border:none; padding:12px 18px; border-radius:999px; font-weight:700; font-size:16px; box-shadow:0 8px 18px rgba(43,140,255,0.18);
+  }
+
+  /* Map screen */
+  .map-screen{ display:none; flex-direction:column; align-items:center; padding:8px; gap:8px; background: #071025; }
+  .stage {
+    width:100%;
+    aspect-ratio: 9/16; /* vertical tall */
+    max-height:78vh;
+    position:relative;
+    border-radius:12px;
+    overflow:hidden;
+    touch-action:none;
+    background-color:#06314b;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .sea-bg {
+    position:absolute; inset:0; background-size:cover; background-position:center; filter:brightness(.9);
+  }
+
+  /* top HUD */
+  .hud { position:absolute; top:10px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:center; z-index:30; pointer-events:none; }
+  .hud .hint { font-size:13px; color:rgba(255,255,255,0.9); backdrop-filter: blur(4px); padding:6px 10px; border-radius:8px; background:var(--card-bg); pointer-events:auto; }
+
+  /* map container for points */
+  .map-layer { position:absolute; inset:0; z-index:20; display:block; pointer-events:auto; }
+  .map-point {
+    position:absolute;
+    width:54px; height:54px; border-radius:999px;
+    background:rgba(255,255,255,0.06); border:2px solid rgba(255,255,255,0.08);
+    display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--text);
+    box-shadow:0 6px 18px rgba(0,0,0,0.4);
+    transition:transform .28s cubic-bezier(.2,.9,.28,1), background .18s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .map-point:active{ transform:scale(.96) }
+  .map-point.locked{ opacity:.6; filter:grayscale(.12); }
+
+  /* boat
+     IMPORTANT: include transitions for left/top and transform so setting those via JS animates smoothly
+  */
+  .boat {
+    position:absolute; width:64px; height:64px; z-index:35; transform:translate(-50%,-50%);
+    transition: left 700ms cubic-bezier(.2,.9,.28,1), top 700ms cubic-bezier(.2,.9,.28,1), transform 650ms cubic-bezier(.2,.9,.28,1);
+    will-change: left, top, transform;
+    pointer-events:none;
+  }
+  .boat img{ width:100%; height:100%; object-fit:contain; display:block; }
+
+  /* text bubble */
+  .bubble {
+    position:absolute; left:50%; transform:translateX(-50%); top:8%;
+    width:88%;
+    max-height:36%;
+    overflow:auto;
+    background:var(--bubble-bg);
+    border:1px solid var(--bubble-border);
+    color:var(--text);
+    padding:12px 14px;
+    border-radius:12px;
+    z-index:40;
+    box-shadow:0 8px 28px rgba(0,0,0,0.6);
+    opacity:0; transform-origin:top center; transform:translate(-50%,-6px) scale(.98);
+    transition:opacity .45s ease, transform .45s cubic-bezier(.2,.9,.28,1);
+    touch-action:pan-y;
+  }
+  .bubble.show { opacity:1; transform:translate(-50%,0) scale(1); }
+  .bubble .scroll-inner { font-size:15px; line-height:1.5; color:#f1f7ff; white-space:pre-wrap; }
+
+  .bubble .next-hint { margin-top:10px; font-size:13px; color:rgba(255,255,255,0.8); opacity:.95; text-align:center; }
+
+  /* small footer instruction when map active */
+  .footer-instr { margin-top:8px; font-size:13px; color:rgba(255,255,255,0.9); text-align:center; }
+
+  /* responsive tweaks */
+  @media (max-width:360px){
+    .phone { width:82%; max-width:260px; border-radius:28px; padding:10px; }
+    .boat{ width:52px; height:52px }
+    .map-point{ width:48px; height:48px; }
+    .bubble{ top:6% }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="frame" role="main" aria-live="polite">
+      <!-- INTRO -->
+      <div class="intro" id="introScreen" aria-hidden="false">
+        <div class="intro-inner">
+          <!-- PHONE-LIKE VIDEO BOX: substitua 'video.mp4' pelo seu arquivo -->
+          <div class="phone" aria-hidden="false" id="phoneDevice">
+            <div class="phone-inner">
+              <div class="video-box" id="videoBox">
+                <video id="introVideo" playsinline webkit-playsinline preload="metadata" controls>
+                  <source src="video.mp4" type="video/mp4">
+                  Seu navegador não suporta vídeo embutido.
+                </video>
+              </div>
+            </div>
+          </div>
+
+          <!-- As frases ficam ocultas até o vídeo terminar -->
+          <div style="height:8px"></div>
+          <div class="line" id="line1" aria-hidden="true">ela veleja por essas marés que muitas vezes são tempestuosas com ela...</div>
+          <div style="height:14px"></div>
+          <div class="line" id="line2" aria-hidden="true">e assim ela veleja corajosamente diante de tantas ondas.</div>
+
+          <div class="controls" id="introControls" style="margin-top:6px" aria-hidden="true">
+            <button id="velejarBtn" class="btn" aria-label="velejar">velejar</button>
+          </div>
+
+          <div style="height:10px"></div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:6px" id="introHint">toque em "velejar" para iniciar</div>
+        </div>
+      </div>
+
+      <!-- MAP SCREEN -->
+      <div class="map-screen" id="mapScreen" aria-hidden="true">
+        <div class="stage" id="stage">
+          <!-- background image placeholder: replace 'sea_bg.jpg' with your image (cover) -->
+          <div class="sea-bg" id="seaBg" style="background-image:url('sea_bg.jpg');"></div>
+
+          <div class="map-layer" id="mapLayer" aria-hidden="false">
+            <!-- Points will be injected by JS -->
+          </div>
+
+          <!-- boat element (image should be provided as boat.png) -->
+          <div class="boat" id="boat" style="left:20%; top:60%;">
+            <img src="boat.png" alt="barquinho">
+          </div>
+
+          <!-- text bubble -->
+          <div class="bubble" id="bubble" role="status" aria-live="polite">
+            <div class="scroll-inner" id="bubbleText" tabindex="0"></div>
+            <div class="next-hint" id="nextHint" style="display:none">toque no próximo ponto para seguir</div>
+          </div>
+
+          <div class="hud">
+            <div class="hint" id="hudLeft">velejar</div>
+            <div class="hint" id="hudRight">toque nos pontos para avançar</div>
+          </div>
+        </div>
+
+        <div class="footer-instr" id="footerInstr">Quando o texto terminar, toque no próximo círculo.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- music/audio -->
+  <audio id="seaAudio" src="msc.mp3" preload="auto" type="audio/mpeg"></audio>
+
+<script>
+/* Mobile-first map navigation with boat movement and fade-in text boxes.
+   Alteração principal: vídeo em formato mobile (phone-like) e sem opção "pular".
+   Quando o vídeo terminar (ou em caso de erro), as frases aparecem e o botão "velejar" é mostrado.
+   Substitua 'video.mp4' por seu arquivo e mantenha boat.png, sea_bg.jpg, msc.mp3 conforme já usa.
+*/
+
+(function(){
+  const intro = document.getElementById('introScreen');
+  const line1 = document.getElementById('line1');
+  const line2 = document.getElementById('line2');
+  const velejarBtn = document.getElementById('velejarBtn');
+  const introControls = document.getElementById('introControls');
+  const introHint = document.getElementById('introHint');
+
+  const introVideo = document.getElementById('introVideo');
+  const videoBox = document.getElementById('videoBox');
+  const phoneDevice = document.getElementById('phoneDevice');
+
+  const mapScreen = document.getElementById('mapScreen');
+  const stage = document.getElementById('stage');
+  const mapLayer = document.getElementById('mapLayer');
+  const boat = document.getElementById('boat');
+  const bubble = document.getElementById('bubble');
+  const bubbleText = document.getElementById('bubbleText');
+  const nextHint = document.getElementById('nextHint');
+  const footerInstr = document.getElementById('footerInstr');
+  const seaAudio = document.getElementById('seaAudio');
+  const seaBg = document.getElementById('seaBg');
+
+  // Show intro lines and controls after video ends (or error)
+  function revealIntroAfterVideo(){
+    // fade out phone/video box smoothly then hide
+    phoneDevice.animate([{opacity:1},{opacity:0}],{duration:360,fill:'forwards'}).onfinish = () => {
+      phoneDevice.style.display = 'none';
+    };
+    // show the two lines with the same sequencing as before
+    setTimeout(()=> {
+      line1.setAttribute('aria-hidden','false'); line2.setAttribute('aria-hidden','false');
+      line1.classList.add('show');
+      setTimeout(()=> {
+        line1.classList.remove('show');
+        setTimeout(()=> {
+          line2.classList.add('show');
+        }, 380);
+      }, 2200);
+      // show controls after a short delay so the text shows nicely
+      setTimeout(()=> {
+        introControls.classList.add('visible');
+        introControls.setAttribute('aria-hidden','false');
+      }, 2800);
+    }, 260);
+  }
+
+  // When video ends naturally
+  introVideo.addEventListener('ended', (e) => {
+    revealIntroAfterVideo();
+  });
+
+  // If video errors / missing, fallback to reveal intro text after a short delay
+  introVideo.addEventListener('error', ()=>{
+    setTimeout(()=> revealIntroAfterVideo(), 300);
+  });
+
+  // Points data (same as before)
+  const points = [
+    { id: 'p1', left: 20, top: 62, title:'ponto 1', text: 'era novembro e chovia uma chuva de estralar tudo, no dia que eu vi uma bela moça naufragar. e bem? diziam as más línguas que só a dela era boa, que roubou as sete vidas de uma outra pessoa e que só por ser quem era, era amarga. dizem os mal intencionados ignorantes que ela é exagerada e que dificulta a vida destes, mas quais seriam as provas? inventam calunias e não conseguem provar x ou y. tentavam tanto dizer contra ela que ela começou a desconfiar que não valia a pena pras outras pessoas e a sua autoestima foi até colocada em jogo. ela é o farol mesmo que apontem que ela é uma loucura, era de tudo e os outros tentavam ser esse tudo e nunca chegavam lá.' },
+    { id: 'p2', left: 48, top: 44, title:'ponto 2', text: 'todos os mares tinham seu nome, e muitas bocas a cochichavam como um sopro das orlas e mesmo que tentassem amargurar seu nome, ainda continuava ressoando como doce mesmo que tentassem de tudo, por assim ela é. doce, gentil, exalando até uma suavidade diante de sua delicadeza como folhas de cerejeira em uma época de inverno. e olha, eu ja vi pessoas perdidas terem sua foto como inspiração e até mesmo irem até você com um resquicio de esperança para a desgraça delas, e assim você como um brilho de milagre ergueu sua mão, provando todo o meu ponto de que você é alguém que faz muito pelos outros e chega a receber pouco diante do que faz.' },
+    { id: 'p3', left: 75, top: 62, title:'ponto 3', text: 'e diante do incômodo alheio por conta da inquietação do tanto que você é, do tanto que representa, convoque a lembrança de que você não é a culpada pela injustiça dos outros. as vezes sobreviver e passar por um dia desses já é um ato de bravura que merece o reconhecimento pelo qual você deixa de ter, mas eu aplaudo você e muita gente que ainda reconhece quem você é, também. não quero que se apresse em novamente ter que provar nada a ninguém, pois não é preciso responder a lugares que lhe fazem de besta. nessa maré, você não vai estar velejando sozinha por essas marés' },
+    { id: 'p4', left: 50, top: 82, title:'ponto 4', text: 'e no fim dessas marés altas, te verei em terra firme aonde você deveria sempre estar e eu juro ao divino que será uma honra ver você rindo mais vezes, nem que seja um poquinho. porque no fim é numa calmaria que você deveria viver, porque você merece e ponto, ninguém pode ir contra.' }
+  ];
+
+  // create points on map
+  function createPoints(){
+    mapLayer.innerHTML = '';
+    points.forEach((p, idx) => {
+      const el = document.createElement('button');
+      el.className = 'map-point';
+      el.setAttribute('data-index', idx);
+      el.setAttribute('aria-label', `ponto ${idx+1}`);
+      el.style.left = p.left + '%';
+      el.style.top = p.top + '%';
+      el.innerHTML = `<div style="text-align:center;font-size:13px">${idx+1}</div>`;
+      el.style.transform = 'translate(-50%,-50%)';
+      mapLayer.appendChild(el);
+
+      // visually mark locked points (optional). Keep them clickable — user wanted to jump to any point.
+      if (idx !== 0) el.classList.add('locked');
+
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        onPointClick(idx);
+      });
+
+      el.addEventListener('touchstart', (ev) => {
+        ev.stopPropagation();
+        onPointClick(idx);
+      }, {passive:true});
+    });
+  }
+
+  // state
+  let currentIndex = 0;
+  let isMoving = false;
+  let musicStarted = false;
+
+  // Start sailing: play music and show map
+  velejarBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!musicStarted) {
+      seaAudio.currentTime = 0;
+      seaAudio.play().catch(_=>{});
+      musicStarted = true;
+    }
+    intro.style.display = 'none';
+    mapScreen.style.display = 'flex';
+    intro.setAttribute('aria-hidden','true');
+    mapScreen.setAttribute('aria-hidden','false');
+    createPoints();
+    placeBoatAtPoint(0, false);
+    setTimeout(()=> showBubbleForPoint(0), 420);
+  });
+
+  function stageRect(){ return stage.getBoundingClientRect(); }
+
+  // place boat at point instantly (no animation if immediate)
+  function placeBoatAtPoint(index, animate=true){
+    const p = points[index];
+    if (!p) return;
+    boat.style.left = (p.left) + '%';
+    boat.style.top = (p.top) + '%';
+    if (!animate) {
+      const prev = boat.style.transition;
+      boat.style.transition = 'none';
+      requestAnimationFrame(()=> {
+        boat.getBoundingClientRect();
+        boat.style.transition = 'left 700ms cubic-bezier(.2,.9,.28,1), top 700ms cubic-bezier(.2,.9,.28,1), transform 650ms cubic-bezier(.2,.9,.28,1)';
+      });
+    }
+  }
+
+  // show text bubble for a point
+  function showBubbleForPoint(index){
+    const p = points[index];
+    if (!p) return;
+    bubbleText.innerText = p.text;
+    bubble.classList.add('show');
+    nextHint.style.display = 'none';
+    bubbleText.scrollTop = 0;
+    setTimeout(()=> {
+      if (index < points.length - 1) nextHint.style.display = 'block';
+      footerInstr.style.opacity = '1';
+    }, 700);
+  }
+
+  function hideBubble(){
+    bubble.classList.remove('show');
+    nextHint.style.display = 'none';
+  }
+
+  // CLICK handler: allow clicking any point to move there
+  function onPointClick(index){
+    if (isMoving) return;
+    const el = mapLayer.querySelector(`.map-point[data-index="${index}"]`);
+    if (!el) return;
+    if (el.classList.contains('locked')) {
+      el.animate([{transform:'scale(1)'},{transform:'scale(0.96)'},{transform:'scale(1)'}],{duration:200,easing:'cubic-bezier(.2,.9,.28,1)'});
+    }
+    moveBoatTo(index);
+  }
+
+  function unlockPoint(idx){
+    const el = mapLayer.querySelector(`.map-point[data-index="${idx}"]`);
+    if (el) el.classList.remove('locked');
+  }
+
+  // Smooth movement using requestAnimationFrame and pixel interpolation (robust on iOS)
+  function moveBoatTo(targetIndex){
+    if (targetIndex === currentIndex) { showBubbleForPoint(currentIndex); return; }
+    if (targetIndex < 0 || targetIndex >= points.length) return;
+    isMoving = true;
+    hideBubble();
+    footerInstr.style.opacity = '0.6';
+
+    const startRect = stageRect();
+    const startP = points[currentIndex];
+    const endP = points[targetIndex];
+    const startX = (startP.left/100) * startRect.width;
+    const startY = (startP.top/100) * startRect.height;
+    const endX = (endP.left/100) * startRect.width;
+    const endY = (endP.top/100) * startRect.height;
+
+    const duration = 700; // ms
+    const startTime = performance.now();
+
+    function step(now){
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = 0.5 - Math.cos(t * Math.PI) / 2;
+      const curX = startX + (endX - startX) * ease;
+      const curY = startY + (endY - startY) * ease;
+      const sRect = stageRect();
+      const leftPct = (curX / sRect.width) * 100;
+      const topPct = (curY / sRect.height) * 100;
+      boat.style.left = leftPct + '%';
+      boat.style.top = topPct + '%';
+      const dx = endX - startX;
+      boat.style.transform = `translate(-50%,-50%) rotate(${(dx>0?8:-8) * ease}deg)`;
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        boat.style.left = endP.left + '%';
+        boat.style.top = endP.top + '%';
+        boat.style.transform = 'translate(-50%,-50%) rotate(0deg)';
+        currentIndex = targetIndex;
+        if (currentIndex + 1 < points.length) unlockPoint(currentIndex + 1);
+        setTimeout(()=> {
+          showBubbleForPoint(currentIndex);
+          isMoving = false;
+        }, 220);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  // Ensure first point visually unlocked once points are created
+  function initialUnlock(){
+    const el0 = mapLayer.querySelector(`.map-point[data-index="0"]`);
+    if (el0) el0.classList.remove('locked');
+    currentIndex = 0;
+  }
+
+  // allow next hint to move to next
+  nextHint.addEventListener('click', ()=> {
+    const nextIdx = Math.min(points.length - 1, currentIndex + 1);
+    const el = mapLayer.querySelector(`.map-point[data-index="${nextIdx}"]`);
+    if (el) onPointClick(nextIdx);
+  });
+
+  window.addEventListener('resize', ()=> {
+    const cur = points[currentIndex];
+    if (cur) placeBoatAtPoint(currentIndex, false);
+  });
+
+  seaAudio.pause();
+  seaAudio.currentTime = 0;
+
+  // keyboard shortcuts for desktop testing
+  document.addEventListener('keydown', (ev)=>{
+    if (ev.key === 'ArrowRight') {
+      const next = Math.min(points.length-1, currentIndex+1);
+      onPointClick(next);
+    }
+    if (ev.key === 'ArrowLeft') {
+      const prev = Math.max(0, currentIndex-1);
+      onPointClick(prev);
+    }
+  });
+
+  // Prevent rubber-band scroll on iOS inside stage
+  stage.addEventListener('touchmove', function(e){ e.stopPropagation(); }, {passive:false});
+
+  // patch createPoints to call initialUnlock after creating nodes
+  const originalCreatePoints = createPoints;
+  createPoints = function(){
+    originalCreatePoints();
+    initialUnlock();
+  };
+
+  // If autoplay is desired: you can try to start playback muted and then unmute on user interaction.
+  // For now we keep default controls so user can play the video manually.
+
+})();
+</script>
+</body>
+</html>
